@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resources the shrinker must keep although no code reads them. The Wear OS
+     Data Layer looks up android_wear_capabilities by name, from another app.
+     The shrinker only reads tools:keep from res/raw, and never packages this
+     file. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@array/android_wear_capabilities" />
