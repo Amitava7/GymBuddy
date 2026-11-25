@@ -110,6 +110,11 @@ final class Fmt {
         return skeleton(d, "yMdjms", Locale.getDefault());
     }
 
+    /** The watch message log: "4:45:12 PM", in the phone's own locale. */
+    static String time(long millis) {
+        return skeleton(new Date(millis), "jms", Locale.getDefault());
+    }
+
     /** History cards: "1h 12m" or "25m". */
     static String durationShort(long seconds) {
         long h = seconds / 3600, m = (seconds % 3600) / 60;

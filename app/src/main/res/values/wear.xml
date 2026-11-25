@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tells the Wear OS Data Layer that this app is the phone side of GymBuddy,
+     so the watch app (wear/) can find it. res/raw/keep.xml keeps it from the
+     resource shrinker. -->
+<resources>
+    <string-array name="android_wear_capabilities">
+        <item>gymbuddy_phone</item>
+    </string-array>
+</resources>

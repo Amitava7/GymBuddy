@@ -96,10 +96,13 @@ android {
     }
 }
 
-// No libraries in the app at all: it is written against the Android framework
-// only. The test-only dependencies below never reach the APK; Robolectric runs
-// the real SQLite code and the screens on the JVM.
+// The app is written against the Android framework only, with one exception:
+// the Wear OS Data Layer, the only way to reach the watch app (wear/) over the
+// Bluetooth link the watch already has with the phone. R8 strips the library to
+// the few classes the Watch screen uses. The test-only dependencies never reach
+// the APK; Robolectric runs the real SQLite code and the screens on the JVM.
 dependencies {
+    implementation 'com.google.android.gms:play-services-wearable:20.0.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
 }

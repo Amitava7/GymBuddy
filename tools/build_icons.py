@@ -9,7 +9,7 @@ what the old app showed; they just are not a font any more.
 
 It also scales assets/icon.png down to the launcher foreground, the same way
 Expo's prebuild did: the whole picture fills the adaptive icon layer, on the
-same #0A0A0A background.
+same #0A0A0A background. The watch app (wear/) gets the same foreground.
 
   pip install fonttools pillow
   python3 tools/build_icons.py
@@ -46,7 +46,7 @@ ICONS = [
     "create-outline", "document-text", "download-outline", "ellipse-outline",
     "fitness-outline", "layers-outline", "play-circle", "search",
     "share-outline", "swap-vertical-outline", "time", "time-outline",
-    "trash-outline", "trophy",
+    "trash-outline", "trophy", "watch-outline",
 ]
 
 # The native stack header's back arrow is the Material one, not an Ionicon.
@@ -120,9 +120,10 @@ def build_launcher():
     src = Image.open(os.path.join(ROOT, "assets", "icon.png")).convert("RGB")
     # 108 dp at xxxhdpi. Android scales the one bitmap for every density.
     fg = src.resize((432, 432), Image.LANCZOS)
-    out = os.path.join(RES, "drawable-nodpi", "ic_launcher_foreground.webp")
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    fg.save(out, "WEBP", quality=90, method=6)
+    for res in (RES, os.path.join(ROOT, "wear", "src", "main", "res")):
+        out = os.path.join(res, "drawable-nodpi", "ic_launcher_foreground.webp")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        fg.save(out, "WEBP", quality=90, method=6)
     print("launcher foreground", os.path.getsize(out), "bytes")
 
 

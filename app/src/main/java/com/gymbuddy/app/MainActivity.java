@@ -11,7 +11,7 @@ import android.widget.TextView;
 
 import java.util.List;
 
-/** Home: the logo, your gyms, and the way to exercises and backups. */
+/** Home: the logo, your gyms, and the way to exercises, the watch and backups. */
 public final class MainActivity extends Screen {
 
     private LinearLayout list;
@@ -43,6 +43,13 @@ public final class MainActivity extends Screen {
                 open(ExercisesActivity.class);
             }
         });
+        LinearLayout watch = pill(R.drawable.ic_watch_outline, null);
+        watch.setContentDescription("Watch");
+        Ui.touch(watch, 0.2f, new View.OnClickListener() {
+            public void onClick(View v) {
+                open(WatchActivity.class);
+            }
+        });
         LinearLayout backup = pill(R.drawable.ic_swap_vertical_outline, null);
         backup.setContentDescription("Backup and restore");
         Ui.touch(backup, 0.2f, new View.OnClickListener() {
@@ -51,6 +58,7 @@ public final class MainActivity extends Screen {
             }
         });
         actions.addView(exercises);
+        actions.addView(watch);
         actions.addView(backup);
         header.addView(actions);
         col.addView(header);

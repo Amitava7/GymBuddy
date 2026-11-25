@@ -182,6 +182,10 @@ public class ScreensTest {
         name.setText("Brand new gym");
         tap(a, "Add");
         assertShows(a, "Brand new gym");
+        // the watch button opens the Watch screen
+        findByDescription(a.getWindow().getDecorView(), "Watch").performClick();
+        assertEquals(WatchActivity.class.getName(),
+                shadowOf(a).getNextStartedActivity().getComponent().getClassName());
     }
 
     private static View findByDescription(View v, String d) {
@@ -474,6 +478,17 @@ public class ScreensTest {
         shot(f, "15-exercise-form");
         ExerciseFormActivity nf = start(ExerciseFormActivity.class);
         assertShows(nf, "New Exercise", "Create Exercise");
+    }
+
+    @Test
+    public void watchWithoutPlayServices() throws Exception {
+        // There are no Google Play services here, as on the smoke test's emulator:
+        // the screen says so and keeps its buttons off instead of crashing.
+        WatchActivity w = start(WatchActivity.class);
+        assertShows(w, "Watch", "Google Play services is missing", "Ping watch", "Send", "No messages yet");
+        assertFalse(find(w.getWindow().getDecorView(), "Ping watch").isEnabled());
+        assertFalse(find(w.getWindow().getDecorView(), "Send").isEnabled());
+        shot(w, "18-watch");
     }
 
     @Test

@@ -29,8 +29,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # The real SQLite schema, import (replace and merge), export, and every
-      # screen opened on top of an imported backup, on the JVM.
+      # The real SQLite schema, import (replace and merge), export, every
+      # screen opened on top of an imported backup, and the watch app's
+      # screen, on the JVM.
       - name: Test
         env:
           GB_SHOTS: ${{ github.workspace }}/jvm-shots
@@ -67,6 +68,8 @@ jobs:
       # the APK is signed with that key. Without them it is signed with the
       # React Native debug key in app/debug.keystore, which is the same on
       # every run, so each build installs over the last one and keeps the data.
+      # The watch APK gets the same key: the phone and watch apps only talk
+      # to each other when they share it.
       - name: Prepare signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -93,7 +96,8 @@ jobs:
 
       - name: Build
         run: |
-          # every run counts as a newer version than the one before it
+          # the phone app and the watch app (wear/); every run counts as a
+          # newer version than the one before it
           ./gradlew --no-daemon assembleRelease -PgbVersionCode=$((100 + GITHUB_RUN_NUMBER)) $SIGN_ARGS
 
       - name: Report size
@@ -114,11 +118,21 @@ jobs:
             exit 1
           fi
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          WATCH=$(find wear/build/outputs/apk/release -name '*.apk' | head -1)
+          echo '' >> "$GITHUB_STEP_SUMMARY"
+          echo "### Watch APK: $(basename "$WATCH") - $(($(stat -c%s "$WATCH") / 1024)) KB" >> "$GITHUB_STEP_SUMMARY"
+          echo "WATCH_APK_PATH=$WATCH" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: gymbuddy-apk
           path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gymbuddy-watch-apk
+          path: wear/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - name: Publish release
@@ -127,7 +141,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp "$APK_PATH" "GymBuddy-${GITHUB_REF_NAME}.apk"
-          gh release create "${GITHUB_REF_NAME}" "GymBuddy-${GITHUB_REF_NAME}.apk" --generate-notes
+          cp "$WATCH_APK_PATH" "GymBuddy-Watch-${GITHUB_REF_NAME}.apk"
+          gh release create "${GITHUB_REF_NAME}" "GymBuddy-${GITHUB_REF_NAME}.apk" \
+              "GymBuddy-Watch-${GITHUB_REF_NAME}.apk" --generate-notes
 
   smoke:
     name: Use it on an emulator

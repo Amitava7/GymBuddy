@@ -3,11 +3,11 @@
 # would: fresh install, import a backup through the Import Data dialogs, export
 # it again and check nothing changed, then a saved workout and a new one end to
 # end, back, an exercise's chart, reordering and typing with the keyboard up in
-# the middle of a workout, the exercise screens and their charts, and the
-# delete prompts. Fails on any crash or on a screen that does not show
-# what it should. Buttons are found by reading the view hierarchy, so this does
-# not depend on the screen size. Screenshots land in shots/ and the workflow
-# uploads them.
+# the middle of a workout, the exercise screens and their charts, the delete
+# prompts and the Watch screen. Fails on any crash or on a screen that does
+# not show what it should. Buttons are found by reading the view hierarchy, so
+# this does not depend on the screen size. Screenshots land in shots/ and the
+# workflow uploads them.
 set -euo pipefail
 
 APK=$(ls apk/*.apk | head -1)
@@ -385,5 +385,17 @@ no_keyboard
 expect "Update Exercise" edit
 shot 19-edit-exercise
 crashed exercises
+
+# ---- watch -----------------------------------------------------------------
+# This emulator has no Google Play services, so the Watch screen has to say so
+# rather than crash. Talking to a real watch takes a phone and a watch.
+open_screen MainActivity
+tap_node 'content-desc="Watch"'
+crashed watch
+expect "Google Play services is missing" watch
+expect "No messages yet" watch
+shot 20-watch
+back
+crashed watch-back
 
 echo "fresh install, import, export, both kinds of workout and every screen: no crashes"

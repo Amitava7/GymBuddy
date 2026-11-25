@@ -3,11 +3,12 @@
 A personal gym tracker for one phone. Track workouts across multiple gyms,
 manage exercises, and log sets with weight and reps, all stored on the device.
 
-This is a rewrite of the React Native / Expo app as a plain Android app in Java
-with **no libraries at all**: no React Native, no Hermes, no AndroidX, no
-Kotlin runtime. The Expo APK was over 100 MB; this one is around 130 KB. The
-screens, the colours, the buttons and the backup file are the same as before.
-The APK is produced by GitHub Actions; there is nothing to install locally.
+This is a rewrite of the React Native / Expo app as a plain Android app in Java:
+no React Native, no Hermes, no Kotlin runtime. The one library is Google's Wear
+OS Data Layer, for talking to the Galaxy Watch app. The Expo APK was over
+100 MB; this one is around 390 KB. The screens, the colours, the buttons and
+the backup file are the same as before. The APKs are produced by GitHub
+Actions; there is nothing to install locally.
 
 ## Features
 
@@ -35,6 +36,8 @@ The APK is produced by GitHub Actions; there is nothing to install locally.
   for each weight how many sessions and how long it lasted before the next
   increase. A lighter day, or a lighter saved workout, does not count as a drop
 - Export everything to a JSON backup and import it back (merge or replace)
+- A Galaxy Watch app that exchanges messages with the phone app over Bluetooth
+  while both are open (a first proof of concept, see below)
 - Dark theme, fully offline, no account, no permissions
 
 ## Moving from the Expo app
@@ -61,8 +64,9 @@ finish, and a double tap on a saved workout no longer starts it twice.
 ## Getting the APK
 
 Every push builds one. Open the **Actions** tab, pick the latest *Build APK*
-run and download the `gymbuddy-apk` artifact. Pushing a tag like `v2.0` also
-publishes a GitHub release with the APK attached.
+run and download the `gymbuddy-apk` artifact (the watch app is
+`gymbuddy-watch-apk`). Pushing a tag like `v2.0` also publishes a GitHub release
+with both APKs attached.
 
 **Signing.** Without secrets the APK is signed with `app/debug.keystore`, the
 stock React Native debug key that the old Expo CI build used. It is public, but
@@ -75,12 +79,70 @@ means one more export, uninstall, install, import.
 Target device is a Galaxy S24 Ultra, so `minSdk` is 34 and there is no
 compatibility code for anything older.
 
+## Galaxy Watch
+
+`wear/` is a small Wear OS app that talks to the phone app over the Bluetooth
+link the watch already has with the phone, through the Wear OS Data Layer. For
+now it is a proof of concept: while both apps are open, they send each other
+messages.
+
+- On the phone, Home → the ⌚ button opens **Watch**: whether the watch is
+  connected and has GymBuddy, **Ping watch**, a line of text to send, and every
+  message both ways.
+- On the watch: **Ping phone**, **Set done** (counts up and tells the phone),
+  and the messages from the phone. The watch buzzes when one arrives.
+- A ping from either side is answered with a pong, so one tap proves the round
+  trip. Messages only arrive while the other app is open; nothing is queued.
+
+Messages are UTF-8 JSON on the path `/gymbuddy/msg`:
+`{"type": "ping" | "pong" | "text" | "set_done", "text": "...", "ts": 1764095112000}`
+(`WatchMessage.java`, one copy in each app, and a test keeps the two the same).
+
+It needs a Galaxy Watch4 or newer, paired with the phone in the Galaxy Wearable
+app; older Galaxy Watches run Tizen, not Wear OS, and cannot install it. The
+Data Layer only connects apps with the same package name and the same signing
+key, so the watch app is `com.gymbuddy.app` too and every build signs both
+APKs with the same key. Install the phone and watch APKs from the same CI run.
+
+### Installing it on the watch
+
+The watch has no file manager to open an APK with, so it goes on with `adb`
+(Android SDK platform-tools) from a computer on the same Wi-Fi as the watch:
+
+1. On the watch: Settings → About watch → Software information → tap
+   **Software version** five times. Developer options appear in Settings.
+2. Developer options → turn on **ADB debugging**, then **Wireless debugging**
+   → **Pair new device**. The watch shows an address, a port and a code.
+   (On Wear OS 3 it is **Debug over Wi-Fi** instead, with no pairing: skip
+   `adb pair` and connect to the address it shows.)
+3. On the computer, with the files from the `gymbuddy-watch-apk` artifact:
+   ```bash
+   adb pair 192.168.1.23:41234      # the pairing address and port, then the code
+   adb connect 192.168.1.23:39555   # the address and port on the Wireless debugging screen
+   adb -s 192.168.1.23:39555 install -r wear-release.apk
+   ```
+   Allow the debugging prompt on the watch if it asks. GymBuddy is then in the
+   watch's app list.
+
+### Trying it
+
+1. On the phone, open GymBuddy → ⌚. The card says **Connected to** your watch.
+2. On the watch, open GymBuddy. It says **Phone:** and the phone's name.
+3. **Ping watch** on the phone: the watch buzzes and lists ↓ Ping; the phone
+   lists the ping going out and the watch's pong coming back.
+4. **Ping phone** and **Set done** on the watch, and **Send** on the phone, all
+   show up on the other side.
+
+If the phone says GymBuddy is not installed on the watch, or the watch says
+GymBuddy is not on the phone, the two APKs come from different builds or keys:
+install both from the same run.
+
 ## Why it is small
 
 | what | how |
 | --- | --- |
-| No dependencies | Framework classes only. SQLite, JSON, dialogs and the share sheet all come with Android. |
-| No icon font | The 28 Ionicons the screens use are vector drawables cut from the same font file the old app shipped, so they look identical without its 390 KB. |
+| One dependency | Framework classes otherwise: SQLite, JSON, dialogs and the share sheet all come with Android. The Wear OS Data Layer is the only way to reach the watch; R8 keeps just what the Watch screen uses, about 250 KB. |
+| No icon font | The 29 Ionicons the screens use are vector drawables cut from the same font file the old app shipped, so they look identical without its 390 KB. |
 | No XML layouts | Screens are built in code from the React Native styles: same sizes, colours and weights. |
 | One launcher bitmap | The old icon, scaled once to 432 px WebP. |
 | R8 + one locale | Minified and shrunk, English only, no dependency metadata block. |
@@ -93,18 +155,20 @@ CI fails the build if the APK ever passes 1 MB.
    schema and seed, replace and merge imports, export, the byte-for-byte
    round trip, the error messages, the queries behind the screens, the date
    formats, how saved workouts carry sets and notes forward, time at each
-   weight, that the field being typed in stays above the keyboard, and every
-   screen opened on top of an imported backup. Screenshots
-   of each screen are uploaded with the test report.
-2. **Build release APK** — assembles, signs, prints a size breakdown in the job
-   summary and fails past the size budget.
+   weight, that the field being typed in stays above the keyboard, every
+   screen opened on top of an imported backup, the watch messages, and the
+   watch app's screen on a round display. Screenshots of each screen are
+   uploaded with the test report.
+2. **Build release APK** — assembles and signs the phone and watch APKs, prints
+   a size breakdown in the job summary and fails past the size budget.
 3. **Use it on an emulator** — installs the APK on Android 14, checks the fresh
    install, imports `app/src/test/resources/sample-backup.json` through the
    Import Data dialogs, exports it again and compares, runs a saved workout and
    a new one with a picked exercise to the summary, opens an exercise's chart,
    reorders, types with the keyboard up and presses back in the middle of a
-   workout, opens the exercise screens and the delete prompt, checks the
-   screen really is in the app's colours, and fails on any crash.
+   workout, opens the exercise screens, the delete prompt and the Watch screen
+   (which has to cope with an emulator that has no Google Play services),
+   checks the screen really is in the app's colours, and fails on any crash.
 
 To run the unit tests against a real export locally:
 
@@ -136,6 +200,11 @@ app/src/main/java/com/gymbuddy/app/
   LineChart                draws one line, with its dates and the last increase
   ExerciseFormActivity     new / edit exercise
   BackupActivity           Backup & Restore
+  WatchActivity            the Watch screen: talks to the watch app
+  WatchMessage             the messages the phone and the watch send each other
+wear/src/main/java/com/gymbuddy/wear/
+  MainActivity             the watch app's one screen
+  WatchMessage             the watch's copy of the message class
 tools/
   build_icons.py           cuts the icons out of the Ionicons font, scales the launcher icon
   make_sample_backup.py    writes the sample backup the tests import
@@ -151,6 +220,9 @@ Needs JDK 17 (21 for the unit tests) and an Android SDK with platform 35:
 ./gradlew assembleRelease     # add -PgbStoreFile=... to sign with your own key
 ```
 
+That builds `app/build/outputs/apk/release/app-release.apk` and the watch app,
+`wear/build/outputs/apk/release/wear-release.apk`, both signed with the same key.
+
 ## App info
 
 | Field | Value |
@@ -160,3 +232,4 @@ Needs JDK 17 (21 for the unit tests) and an Android SDK with platform 35:
 | Android package | `com.gymbuddy.app` |
 | Minimum Android | 14 (API 34) |
 | Orientation | Portrait |
+| Watch app | `wear/`, same package, Wear OS 3+ (Galaxy Watch4 and later) |
