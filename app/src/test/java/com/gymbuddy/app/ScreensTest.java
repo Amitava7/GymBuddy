@@ -7,8 +7,13 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Application;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -30,11 +35,18 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowBluetoothDevice;
+import org.robolectric.shadows.ShadowBluetoothSocket;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -481,14 +493,100 @@ public class ScreensTest {
     }
 
     @Test
-    public void watchWithoutPlayServices() throws Exception {
-        // There are no Google Play services here, as on the smoke test's emulator:
-        // the screen says so and keeps its buttons off instead of crashing.
+    public void watchAsksForBluetooth() throws Exception {
+        // No Google Play services here and no Nearby devices permission yet: the screen
+        // asks for it, since a Galaxy Watch3 is reached over Bluetooth, and a ping has
+        // nowhere to go.
         WatchActivity w = start(WatchActivity.class);
-        assertShows(w, "Watch", "Google Play services is missing", "Ping watch", "Send", "No messages yet");
-        assertFalse(find(w.getWindow().getDecorView(), "Ping watch").isEnabled());
-        assertFalse(find(w.getWindow().getDecorView(), "Send").isEnabled());
+        assertEquals(Manifest.permission.BLUETOOTH_CONNECT,
+                shadowOf(w).getLastRequestedPermission().requestedPermissions[0]);
+        assertShows(w, "Watch", "Allow Nearby devices", "Ping watch", "Send", "No messages yet");
         shot(w, "18-watch");
+        tap(w, "Ping watch");
+        assertShows(w, "No watch with GymBuddy is in reach.");
+    }
+
+    @Test
+    public void galaxyWatch3OverBluetooth() throws Exception {
+        // The phone's end of the Galaxy Watch3 link, with this test as the watch on
+        // the other end of the socket: it picks the watch out of the paired devices,
+        // connects, answers a ping, and sends what is tapped, one message per line.
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT);
+        BluetoothAdapter adapter = app.getSystemService(BluetoothManager.class).getAdapter();
+        shadowOf(adapter).setEnabled(true);
+        BluetoothDevice buds = ShadowBluetoothDevice.newInstance("00:11:22:33:44:01");
+        shadowOf(buds).setName("Galaxy Buds2 Pro");
+        BluetoothDevice watchLe = ShadowBluetoothDevice.newInstance("00:11:22:33:44:02");
+        shadowOf(watchLe).setName("Galaxy Watch3 (A1B2) LE");
+        shadowOf(watchLe).setType(BluetoothDevice.DEVICE_TYPE_LE);
+        BluetoothDevice watch = ShadowBluetoothDevice.newInstance("00:11:22:33:44:03");
+        shadowOf(watch).setName("Galaxy Watch3 (A1B2)");
+        shadowOf(adapter).setBondedDevices(new HashSet<BluetoothDevice>(Arrays.asList(buds, watchLe, watch)));
+
+        WatchActivity w = start(WatchActivity.class);
+        try {
+            waitFor(w, "Connected to Galaxy Watch3 (A1B2)");
+            ShadowBluetoothSocket socket = shadowOf(w.tizen.socket);
+            OutputStream toPhone = socket.getInputStreamFeeder();
+            BufferedReader fromPhone = new BufferedReader(
+                    new InputStreamReader(socket.getOutputStreamSink(), StandardCharsets.UTF_8));
+
+            // a ping from the watch, in two pieces: logged, and answered
+            toPhone.write("{\"type\":\"ping\",".getBytes(StandardCharsets.UTF_8));
+            toPhone.flush();
+            toPhone.write("\"ts\":5}\n".getBytes(StandardCharsets.UTF_8));
+            toPhone.flush();
+            waitFor(w, "Pong");
+            assertShows(w, "Ping");
+            assertEquals(WatchMessage.PONG, received(fromPhone).type);
+
+            // a finished set from the watch
+            toPhone.write("{\"type\":\"set_done\",\"text\":\"#1\",\"ts\":6}\n".getBytes(StandardCharsets.UTF_8));
+            toPhone.flush();
+            waitFor(w, "Set done #1");
+
+            // and what is tapped on the phone goes to the watch
+            tap(w, "Ping watch");
+            assertEquals(WatchMessage.PING, received(fromPhone).type);
+            EditText field = firstField(w.getWindow().getDecorView());
+            field.setText("Last set, push!");
+            tap(w, "Send");
+            WatchMessage text = received(fromPhone);
+            assertEquals(WatchMessage.TEXT, text.type);
+            assertEquals("Last set, push!", text.text);
+            shot(w, "19-watch3");
+        } finally {
+            w.tizen.stop();
+        }
+    }
+
+    /** Idles the main looper until something on screen says {@code text}; the link posts there from its thread. */
+    private static void waitFor(Activity a, String text) throws Exception {
+        for (int i = 0; i < 400 && !texts(a).contains(text); i++) {
+            idle();
+            Thread.sleep(25);
+        }
+        assertShows(a, text);
+    }
+
+    /** The next line the phone wrote to the watch, waiting up to 10 s for it rather than for ever. */
+    private static WatchMessage received(BufferedReader fromPhone) throws Exception {
+        for (int i = 0; i < 400 && !fromPhone.ready(); i++) Thread.sleep(25);
+        assertTrue("the phone sent nothing", fromPhone.ready());
+        return WatchMessage.decode(fromPhone.readLine().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static EditText firstField(View v) {
+        if (v instanceof EditText) return (EditText) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                EditText f = firstField(g.getChildAt(i));
+                if (f != null) return f;
+            }
+        }
+        return null;
     }
 
     @Test

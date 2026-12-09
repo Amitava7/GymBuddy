@@ -9,6 +9,11 @@ local.properties
 # The public React Native debug key, used when no signing secrets are set.
 !app/debug.keystore
 
+# What Tizen Studio leaves in the Galaxy Watch3 project
+tizen/.buildResult/
+tizen/.sign/
+*.wgt
+
 # npm tarball downloaded by tools/build_icons.py
 tools/cache/
 __pycache__/

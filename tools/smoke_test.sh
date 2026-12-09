@@ -387,14 +387,26 @@ shot 19-edit-exercise
 crashed exercises
 
 # ---- watch -----------------------------------------------------------------
-# This emulator has no Google Play services, so the Watch screen has to say so
-# rather than crash. Talking to a real watch takes a phone and a watch.
+# No Google Play services and no paired watch on this emulator, so this checks
+# the Watch screen copes, not the link itself: first Android asks for Nearby
+# devices (back counts as no) and the screen says it needs it, then with it
+# allowed the screen looks for a watch and a ping has nowhere to go.
 open_screen MainActivity
 tap_node 'content-desc="Watch"'
 crashed watch
-expect "Google Play services is missing" watch
-expect "No messages yet" watch
-shot 20-watch
+shot 20-watch-permission
+back
+crashed watch-denied
+expect "Allow Nearby devices" watch-denied
+expect "No messages yet" watch-denied
+shot 21-watch-denied
+adb shell pm grant "$PKG" android.permission.BLUETOOTH_CONNECT
+open_screen WatchActivity
+expect "No messages yet" watch-allowed
+tap_node 'text="Ping watch"'
+expect "No watch with GymBuddy is in reach." watch-ping
+shot 22-watch
+crashed watch-ping
 back
 crashed watch-back
 

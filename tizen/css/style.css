@@ -1,0 +1,80 @@
+/* The phone app's colours (app/src/main/java/com/gymbuddy/app/Ui.java), on a
+   360 x 360 round screen: the page keeps inside the circle and leaves room at
+   the bottom for the last line to scroll up to the middle. */
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #0A0A0A;
+    color: #F5F5F5;
+    font-family: sans-serif;
+}
+
+#page {
+    box-sizing: border-box;
+    height: 100%;
+    overflow-y: auto;
+    padding: 12% 14.6% 33%;
+    text-align: center;
+}
+
+h1 {
+    margin: 0;
+    color: #3DC2EC;
+    font-size: 26px;
+}
+
+.status {
+    margin: 6px 0 0;
+    color: #8A8A8A;
+    font-size: 20px;
+}
+
+.status.on {
+    color: #3DC2EC;
+}
+
+.error {
+    display: none;
+    margin: 6px 0 0;
+    color: #EF4444;
+    font-size: 17px;
+}
+
+button {
+    display: block;
+    width: 100%;
+    margin-top: 14px;
+    padding: 16px 0;
+    border: 0;
+    border-radius: 36px;
+    background: #161616;
+    color: #F5F5F5;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+button.primary {
+    background: #3DC2EC;
+    color: #0A0A0A;
+}
+
+button:active {
+    opacity: 0.7;
+}
+
+#log {
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+#log li {
+    margin-top: 6px;
+    color: #8A8A8A;
+    font-size: 19px;
+}
+
+#log li.in {
+    color: #3DC2EC;
+}

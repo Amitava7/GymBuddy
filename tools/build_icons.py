@@ -9,7 +9,8 @@ what the old app showed; they just are not a font any more.
 
 It also scales assets/icon.png down to the launcher foreground, the same way
 Expo's prebuild did: the whole picture fills the adaptive icon layer, on the
-same #0A0A0A background. The watch app (wear/) gets the same foreground.
+same #0A0A0A background. The watch app (wear/) gets the same foreground, and
+the Galaxy Watch3 app (tizen/) a round 117 px cut of the same picture.
 
   pip install fonttools pillow
   python3 tools/build_icons.py
@@ -127,6 +128,24 @@ def build_launcher():
     print("launcher foreground", os.path.getsize(out), "bytes")
 
 
+def build_watch3_icon():
+    """tizen/icon.png: the icon's own circle, cut out, for the round Tizen launcher."""
+    from PIL import Image, ImageDraw
+    src = Image.open(os.path.join(ROOT, "assets", "icon.png")).convert("RGBA")
+    # the blue ring is centred a little above the middle of the 1024 px picture
+    cx, cy, r = 512, 505, 452
+    icon = src.crop((cx - r, cy - r, cx + r, cy + r)).resize((117, 117), Image.LANCZOS)
+    # draw the mask large and shrink it, for a smooth edge
+    mask = Image.new("L", (117 * 4, 117 * 4), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 117 * 4 - 1, 117 * 4 - 1), fill=255)
+    icon.putalpha(mask.resize((117, 117), Image.LANCZOS))
+    out = os.path.join(ROOT, "tizen", "icon.png")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    icon.save(out, optimize=True)
+    print("Galaxy Watch3 icon", os.path.getsize(out), "bytes")
+
+
 if __name__ == "__main__":
     build_glyphs()
     build_launcher()
+    build_watch3_icon()

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GymBuddy for Galaxy Watch3 and older, which run Tizen rather than Wear OS.
+     A web app: Tizen Studio packages and signs this folder (see README.md). -->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://gymbuddy.app/watch3" version="1.0.0" viewmodes="maximized">
+    <tizen:application id="GymBuddyW3.GymBuddy" package="GymBuddyW3" required_version="5.5"/>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <feature name="http://tizen.org/feature/network.bluetooth"/>
+    <icon src="icon.png"/>
+    <name>GymBuddy</name>
+    <!-- the Bluetooth service the phone connects to -->
+    <tizen:privilege name="http://tizen.org/privilege/bluetooth"/>
+    <!-- keeping the screen on while the app is open -->
+    <tizen:privilege name="http://tizen.org/privilege/power"/>
+    <!-- a short buzz when the phone sends something -->
+    <tizen:privilege name="http://tizen.org/privilege/haptic"/>
+    <tizen:profile name="wearable"/>
+    <tizen:setting background-support="enable" encryption="disable" hwkey-event="enable"/>
+</widget>

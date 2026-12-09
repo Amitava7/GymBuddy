@@ -30,12 +30,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # The real SQLite schema, import (replace and merge), export, every
-      # screen opened on top of an imported backup, and the watch app's
-      # screen, on the JVM.
+      # screen opened on top of an imported backup, the Galaxy Watch3 link
+      # over a stand-in Bluetooth socket, and the Wear OS app's screen, on
+      # the JVM.
       - name: Test
         env:
           GB_SHOTS: ${{ github.workspace }}/jvm-shots
         run: ./gradlew --no-daemon testDebugUnitTest
+
+      # The Galaxy Watch3 app (tizen/) is plain JavaScript: its messages, its
+      # lines on the Bluetooth socket and the app itself against a pretend
+      # phone, on Node.
+      - name: Test the Galaxy Watch3 app
+        run: node tools/watch3_test.js
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -135,6 +142,16 @@ jobs:
           path: wear/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      # The Galaxy Watch3 app is signed with a Samsung certificate made for
+      # that one watch, so it ships as the Tizen Studio project to build and
+      # install from there (README.md). Tizen Studio needs the dotfiles.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gymbuddy-watch3-tizen
+          path: tizen/
+          include-hidden-files: true
+          if-no-files-found: error
+
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -142,8 +159,9 @@ jobs:
         run: |
           cp "$APK_PATH" "GymBuddy-${GITHUB_REF_NAME}.apk"
           cp "$WATCH_APK_PATH" "GymBuddy-Watch-${GITHUB_REF_NAME}.apk"
+          zip -qr "GymBuddy-Watch3-${GITHUB_REF_NAME}.zip" tizen
           gh release create "${GITHUB_REF_NAME}" "GymBuddy-${GITHUB_REF_NAME}.apk" \
-              "GymBuddy-Watch-${GITHUB_REF_NAME}.apk" --generate-notes
+              "GymBuddy-Watch-${GITHUB_REF_NAME}.apk" "GymBuddy-Watch3-${GITHUB_REF_NAME}.zip" --generate-notes
 
   smoke:
     name: Use it on an emulator
