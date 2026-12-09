@@ -133,10 +133,12 @@ the `tizen/` folder of this repository) is the Tizen Studio project.
    Certificate Extension**. (The project is built with the 6.0 tools but
    targets Tizen 5.5, which the Watch3 runs.)
 2. **The watch.** Settings → About watch → Software → tap **Software version**
-   five times to turn on developer mode. Settings → Developer options → turn
-   on **Debugging**. Settings → Connections → Wi-Fi → set it to **Always on**,
-   join the same network as the computer, and note the watch's IP address
-   (tap the network).
+   five times to turn on developer mode. Settings → Connections → Wi-Fi → set
+   it to **Always on**, join the same network as the computer, and note the
+   watch's IP address (tap the network). Then Settings → About watch → turn on
+   **Debugging** (it is in About watch, not in Developer options, which only
+   holds a couple of display settings) and restart the watch. A Watch3 can
+   only be reached over Wi-Fi this way, not over Bluetooth.
 3. **Connect.** In Tizen Studio: Tools → Device Manager → Remote Device Manager
    → **+** → the watch's IP address, port 26101 → switch the connection on, and
    allow it on the watch.
